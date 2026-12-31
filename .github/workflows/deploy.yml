@@ -1,0 +1,55 @@
+name: Deploy site to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Unzip site contents
+        run: |
+          mkdir -p extracted site
+          unzip -q aroboinonsen-studio-github.zip -d extracted
+          echo "Archive contents:"
+          find extracted -maxdepth 3 -print | head -n 200
+          if [ -f extracted/index.html ]; then
+            cp -a extracted/. site/
+          else
+            INDEX=$(find extracted -name index.html | awk '{print gsub(/\//,"/"), $0}' | sort -n | head -n 1 | cut -d' ' -f2-)
+            echo "Using index: $INDEX"
+            test -n "$INDEX"
+            SRC=$(dirname "$INDEX")
+            cp -a "$SRC"/. site/
+          fi
+          touch site/.nojekyll
+          echo "Site contents:"
+          find site -maxdepth 3 -print | head -n 200
+          test -f site/index.html
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
